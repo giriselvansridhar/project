@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Distributed Job Scheduler — Dashboard</title>
+<link rel="stylesheet" href="css/style.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div id="login-screen" class="screen">
+  <div class="login-card">
+    <h1>Distributed Job Scheduler</h1>
+    <p class="subtitle">Sign in to manage queues, jobs and workers.</p>
+    <div id="login-error" class="error hidden"></div>
+    <form id="login-form">
+      <label>Email <input type="email" id="login-email" required value="demo@example.com"></label>
+      <label>Password <input type="password" id="login-password" required value="password123"></label>
+      <button type="submit">Sign in</button>
+    </form>
+    <form id="register-form">
+      <hr>
+      <p class="subtitle">New here? Create an account:</p>
+      <label>Full name <input type="text" id="reg-name" required></label>
+      <label>Email <input type="email" id="reg-email" required></label>
+      <label>Password <input type="password" id="reg-password" required minlength="6"></label>
+      <button type="submit" class="secondary">Register</button>
+    </form>
+    <label class="api-base-label">API base URL
+      <input type="text" id="api-base" value="http://127.0.0.1:8000">
+    </label>
+  </div>
+</div>
+
+<div id="app-screen" class="screen hidden">
+  <header>
+    <div class="brand">Job Scheduler <span id="conn-badge" class="badge offline">offline</span></div>
+    <nav id="tabs">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="queues">Queues</button>
+      <button data-tab="jobs">Jobs</button>
+      <button data-tab="workers">Workers</button>
+      <button data-tab="dlq">Dead Letter Queue</button>
+    </nav>
+    <div class="header-right">
+      <span id="whoami"></span>
+      <button id="logout-btn" class="secondary small">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="cards">
+        <div class="card"><div class="card-value" id="stat-queued">0</div><div class="card-label">Queued</div></div>
+        <div class="card"><div class="card-value" id="stat-running">0</div><div class="card-label">Running</div></div>
+        <div class="card"><div class="card-value" id="stat-completed">0</div><div class="card-label">Completed</div></div>
+        <div class="card"><div class="card-value" id="stat-dlq">0</div><div class="card-label">In Dead Letter Queue</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Throughput (last 6h, completed jobs / hour)</h3>
+          <canvas id="throughput-chart" height="140"></canvas>
+        </div>
+        <div class="panel">
+          <h3>System health</h3>
+          <div id="workers-mini"></div>
+          <div id="queues-mini"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUEUES -->
+    <section id="tab-queues" class="tab-panel">
+      <div class="panel">
+        <h3>Create project &amp; queue</h3>
+        <form id="org-form" class="inline-form">
+          <input type="text" id="org-name" placeholder="Organization name (first time only)">
+          <button type="submit">Create organization</button>
+        </form>
+        <form id="project-form" class="inline-form">
+          <select id="project-org-select"></select>
+          <input type="text" id="project-name" placeholder="Project name">
+          <button type="submit">Create project</button>
+        </form>
+        <form id="queue-form" class="inline-form">
+          <select id="queue-project-select"></select>
+          <input type="text" id="queue-name" placeholder="Queue name" required>
+          <input type="number" id="queue-priority" placeholder="Priority" value="0">
+          <input type="number" id="queue-concurrency" placeholder="Concurrency" value="4">
+          <select id="queue-strategy">
+            <option value="exponential">exponential backoff</option>
+            <option value="linear">linear backoff</option>
+            <option value="fixed">fixed delay</option>
+          </select>
+          <input type="number" id="queue-max-retries" placeholder="Max retries" value="3">
+          <button type="submit">Create queue</button>
+        </form>
+      </div>
+      <div class="panel">
+        <h3>Queues</h3>
+        <table>
+          <thead><tr><th>Name</th><th>Priority</th><th>Concurrency</th><th>Status</th><th>Queued</th><th>Running</th><th>Completed</th><th>Failed</th><th>DLQ</th><th>Avg ms</th><th>Actions</th></tr></thead>
+          <tbody id="queues-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- JOBS -->
+    <section id="tab-jobs" class="tab-panel">
+      <div class="panel">
+        <h3>Submit a job</h3>
+        <form id="job-form" class="inline-form">
+          <select id="job-queue-select"></select>
+          <input type="text" id="job-name" placeholder="Job name" required>
+          <select id="job-type">
+            <option value="immediate">immediate</option>
+            <option value="delayed">delayed</option>
+            <option value="scheduled">scheduled</option>
+            <option value="recurring">recurring</option>
+            <option value="batch">batch</option>
+          </select>
+          <input type="number" id="job-delay" placeholder="Delay (seconds)" class="hidden-field">
+          <input type="datetime-local" id="job-run-at" class="hidden-field">
+          <input type="text" id="job-cron" placeholder="Cron expr e.g. */5 * * * *" class="hidden-field">
+          <input type="number" id="job-batch-count" placeholder="Batch size" value="3" class="hidden-field">
+          <input type="text" id="job-payload" placeholder='Payload JSON e.g. {"duration_ms":100}' value="{}">
+          <button type="submit">Submit</button>
+        </form>
+        <p class="hint">Demo payload conventions: <code>{"fail": true}</code> always fails (ends in DLQ), <code>{"fail_times": 2}</code> fails twice then succeeds, <code>{"duration_ms": 500}</code> simulates work time.</p>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Job explorer</h3>
+          <div class="filters">
+            <select id="jobs-filter-queue"><option value="">All queues</option></select>
+            <select id="jobs-filter-status">
+              <option value="">All statuses</option>
+              <option>queued</option><option>scheduled</option><option>claimed</option>
+              <option>running</option><option>completed</option><option>failed</option>
+              <option>retrying</option><option>dead_letter</option><option>cancelled</option>
+            </select>
+            <button id="jobs-refresh" class="secondary small">Refresh</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Attempts</th><th>Created</th><th>Actions</th></tr></thead>
+          <tbody id="jobs-table-body"></tbody>
+        </table>
+        <div id="jobs-pagination"></div>
+      </div>
+      <div class="panel" id="job-detail-panel" style="display:none">
+        <h3>Job detail <button class="secondary small" id="close-detail">close</button></h3>
+        <pre id="job-detail-content"></pre>
+      </div>
+    </section>
+
+    <!-- WORKERS -->
+    <section id="tab-workers" class="tab-panel">
+      <div class="panel">
+        <h3>Workers</h3>
+        <table>
+          <thead><tr><th>Name</th><th>Status</th><th>Concurrency</th><th>Active jobs</th><th>Started</th><th>Last heartbeat</th></tr></thead>
+          <tbody id="workers-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- DLQ -->
+    <section id="tab-dlq" class="tab-panel">
+      <div class="panel">
+        <h3>Dead Letter Queue</h3>
+        <table>
+          <thead><tr><th>Job</th><th>Error</th><th>Attempts</th><th>Moved at</th><th>Actions</th></tr></thead>
+          <tbody id="dlq-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

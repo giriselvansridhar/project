@@ -1,0 +1,150 @@
+digraph ER {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=12, bgcolor="white", pad=0.4, nodesep=0.35, ranksep=0.9, splines=ortho];
+  node [fontname="Helvetica", fontsize=10, shape=plaintext];
+  edge [fontname="Helvetica", fontsize=9, color="#555555", arrowsize=0.7];
+
+  User [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef2ff" color="#4f5fd6">
+      <tr><td bgcolor="#4f5fd6"><font color="white"><b>User</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">email (unique)</td></tr>
+      <tr><td align="left">full_name</td></tr>
+      <tr><td align="left">hashed_password</td></tr>
+    </table>>];
+
+  OrganizationMembership [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#f5eefc" color="#7d3fc9">
+      <tr><td bgcolor="#7d3fc9"><font color="white"><b>OrganizationMembership</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">FK user_id</td></tr>
+      <tr><td align="left">FK organization_id</td></tr>
+      <tr><td align="left">role (owner/admin/member)</td></tr>
+    </table>>];
+
+  Organization [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef2ff" color="#4f5fd6">
+      <tr><td bgcolor="#4f5fd6"><font color="white"><b>Organization</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">name</td></tr>
+    </table>>];
+
+  Project [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef2ff" color="#4f5fd6">
+      <tr><td bgcolor="#4f5fd6"><font color="white"><b>Project</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">FK organization_id</td></tr>
+      <tr><td align="left">name</td></tr>
+      <tr><td align="left">description</td></tr>
+    </table>>];
+
+  Queue [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#e6fbf3" color="#0f9d78">
+      <tr><td bgcolor="#0f9d78"><font color="white"><b>Queue</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">FK project_id</td></tr>
+      <tr><td align="left">UQ (project_id, name)</td></tr>
+      <tr><td align="left">priority, concurrency_limit</td></tr>
+      <tr><td align="left">is_paused</td></tr>
+      <tr><td align="left">FK retry_policy_id</td></tr>
+    </table>>];
+
+  RetryPolicy [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fff3e0" color="#e08a1e">
+      <tr><td bgcolor="#e08a1e"><font color="white"><b>RetryPolicy</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">strategy (fixed/linear/exp)</td></tr>
+      <tr><td align="left">max_retries</td></tr>
+      <tr><td align="left">base_delay_seconds</td></tr>
+      <tr><td align="left">max_delay_seconds</td></tr>
+    </table>>];
+
+  Job [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fff8e1" color="#c9a227">
+      <tr><td bgcolor="#c9a227"><font color="white"><b>Job</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">FK queue_id (idx: queue_id,status,run_at)</td></tr>
+      <tr><td align="left">job_type, status (idx), priority</td></tr>
+      <tr><td align="left">payload, idempotency_key</td></tr>
+      <tr><td align="left">UQ (queue_id, idempotency_key)</td></tr>
+      <tr><td align="left">run_at, batch_id (idx)</td></tr>
+      <tr><td align="left">FK scheduled_job_id</td></tr>
+      <tr><td align="left">attempt_count, max_retries</td></tr>
+      <tr><td align="left">FK claimed_by -&gt; Worker</td></tr>
+      <tr><td align="left">next_retry_at, result, error</td></tr>
+    </table>>];
+
+  JobExecution [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fdeeee" color="#c0392b">
+      <tr><td bgcolor="#c0392b"><font color="white"><b>JobExecution</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">FK job_id (idx)</td></tr>
+      <tr><td align="left">FK worker_id</td></tr>
+      <tr><td align="left">attempt_number, status</td></tr>
+      <tr><td align="left">started_at, finished_at</td></tr>
+      <tr><td align="left">duration_ms, error_message</td></tr>
+    </table>>];
+
+  JobLog [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fdeeee" color="#c0392b">
+      <tr><td bgcolor="#c0392b"><font color="white"><b>JobLog</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">FK job_id (idx)</td></tr>
+      <tr><td align="left">FK execution_id</td></tr>
+      <tr><td align="left">level, message, created_at</td></tr>
+    </table>>];
+
+  ScheduledJob [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#e6fbf3" color="#0f9d78">
+      <tr><td bgcolor="#0f9d78"><font color="white"><b>ScheduledJob</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">FK queue_id</td></tr>
+      <tr><td align="left">name, cron_expression</td></tr>
+      <tr><td align="left">is_active</td></tr>
+      <tr><td align="left">next_run_at (idx), last_run_at</td></tr>
+    </table>>];
+
+  Worker [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#f5eefc" color="#7d3fc9">
+      <tr><td bgcolor="#7d3fc9"><font color="white"><b>Worker</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">name, status</td></tr>
+      <tr><td align="left">concurrency, current_job_count</td></tr>
+      <tr><td align="left">started_at, last_heartbeat_at</td></tr>
+    </table>>];
+
+  WorkerHeartbeat [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#f5eefc" color="#7d3fc9">
+      <tr><td bgcolor="#7d3fc9"><font color="white"><b>WorkerHeartbeat</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">FK worker_id (idx: worker_id,heartbeat_at)</td></tr>
+      <tr><td align="left">heartbeat_at, active_job_count</td></tr>
+    </table>>];
+
+  DeadLetterEntry [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fdeeee" color="#c0392b">
+      <tr><td bgcolor="#c0392b"><font color="white"><b>DeadLetterEntry</b></font></td></tr>
+      <tr><td align="left">PK id</td></tr>
+      <tr><td align="left">FK job_id, FK queue_id (idx)</td></tr>
+      <tr><td align="left">payload, error_message</td></tr>
+      <tr><td align="left">attempt_count, moved_at</td></tr>
+      <tr><td align="left">reprocessed</td></tr>
+    </table>>];
+
+  User -> OrganizationMembership [label="1..N"];
+  Organization -> OrganizationMembership [label="1..N"];
+  Organization -> Project [label="1..N\nON DELETE CASCADE"];
+  Project -> Queue [label="1..N\nON DELETE CASCADE"];
+  RetryPolicy -> Queue [label="1..N"];
+  Queue -> Job [label="1..N\nON DELETE CASCADE"];
+  Queue -> ScheduledJob [label="1..N\nON DELETE CASCADE"];
+  ScheduledJob -> Job [label="1..N\n(materializes)\nON DELETE SET NULL"];
+  Job -> JobExecution [label="1..N\nON DELETE CASCADE"];
+  Job -> JobLog [label="1..N\nON DELETE CASCADE"];
+  JobExecution -> JobLog [label="0..N"];
+  Worker -> Job [label="0..N (claimed_by)\nON DELETE SET NULL"];
+  Worker -> JobExecution [label="0..N\nON DELETE SET NULL"];
+  Worker -> WorkerHeartbeat [label="1..N\nON DELETE CASCADE"];
+  Job -> DeadLetterEntry [label="0..1\nON DELETE CASCADE"];
+  Queue -> DeadLetterEntry [label="0..N\nON DELETE CASCADE"];
+}

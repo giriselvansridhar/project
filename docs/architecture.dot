@@ -1,0 +1,42 @@
+digraph Architecture {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=12, bgcolor="white", pad=0.4, nodesep=0.6, ranksep=0.9];
+  node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#eef2ff", color="#4f5fd6", penwidth=1.4];
+  edge [fontname="Helvetica", fontsize=9, color="#555555"];
+
+  subgraph cluster_client {
+    label="Client";
+    style=dashed; color="#999999"; fontsize=11;
+    Dashboard [label="Web Dashboard\n(HTML/JS + Chart.js)\nqueues · jobs · workers · DLQ", fillcolor="#e6fbf3", color="#0f9d78"];
+  }
+
+  subgraph cluster_api {
+    label="API Process (uvicorn)";
+    style=dashed; color="#999999"; fontsize=11;
+    API [label="FastAPI REST API\nauth (JWT) · orgs/projects\nqueues · jobs · workers · DLQ", fillcolor="#eef2ff", color="#4f5fd6"];
+    WS [label="WebSocket hub\n/ws/live\n(2s snapshot broadcast)", fillcolor="#fff3e0", color="#e08a1e"];
+    RateLimit [label="Rate limit\nmiddleware", fillcolor="#fdeeee", color="#c0392b"];
+  }
+
+  subgraph cluster_worker {
+    label="Worker Process(es) -- horizontally scalable";
+    style=dashed; color="#999999"; fontsize=11;
+    Worker1 [label="Worker A\npoll -> atomic claim\n-> execute -> report", fillcolor="#f5eefc", color="#7d3fc9"];
+    Worker2 [label="Worker B\n(same code,\nseparate process)", fillcolor="#f5eefc", color="#7d3fc9"];
+  }
+
+  DB [label="SQLite (WAL mode)\nUsers · Orgs · Projects · Queues\nJobs · JobExecutions · RetryPolicies\nWorkers · Heartbeats · JobLogs\nScheduledJobs · DeadLetterEntries", shape=cylinder, fillcolor="#fff8e1", color="#c9a227"];
+
+  Dashboard -> API [label="REST (fetch)"];
+  Dashboard -> WS [label="WebSocket\n(live updates)", dir=both];
+  API -> RateLimit [style=invis];
+  RateLimit -> API [style=invis];
+
+  API -> DB [label="SQLAlchemy ORM\n(CRUD)"];
+  WS -> DB [label="poll every 2s\nfor snapshot"];
+
+  Worker1 -> DB [label="atomic UPDATE...\nRETURNING claim\n+ execution writes", penwidth=1.8];
+  Worker2 -> DB [label="atomic UPDATE...\nRETURNING claim\n+ execution writes", penwidth=1.8];
+  Worker1 -> API [label="register / heartbeat\n/ deregister (HTTP)", style=dashed];
+  Worker2 -> API [label="register / heartbeat\n/ deregister (HTTP)", style=dashed];
+}
